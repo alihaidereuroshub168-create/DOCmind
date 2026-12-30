@@ -1,0 +1,10 @@
+{
+  "note": "Written by `dart run mediapipe_core:bundle_models`. List models in pubspec.yaml instead of editing this file.",
+  "models": [
+    {
+      "model": "mediapipe_text: universal_sentence_encoder",
+      "file": "89ad3c74175dd8caa398cc22b657296d94302d20c525c12b58b29420f7249749",
+      "url": "https://huggingface.co/litert-community/MediaPipe-TextEmbedder-Universal-Sentence-Encoder/resolve/832fd94a3ddabfb9ed79abee611e95040c3c756a/universal_sentence_encoder.tflite"
+    }
+  ]
+}

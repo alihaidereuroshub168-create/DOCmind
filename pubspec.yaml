@@ -1,0 +1,37 @@
+name: docmind_app
+description: "DocMind Local - Local-First AI Document Assistant"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^2.5.1
+  file_picker: any
+  read_pdf_text: any
+  path_provider: any
+  mediapipe_text: any
+  objectbox: any
+  objectbox_flutter_libs: any
+  http: ^1.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  build_runner: any
+  objectbox_generator: any
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/mediapipe/
+
+hooks:
+  user_defines:
+    mediapipe_text:
+      models: [universal_sentence_encoder]

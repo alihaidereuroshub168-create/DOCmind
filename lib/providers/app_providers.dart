@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/embedding/embedding_service.dart';
@@ -6,8 +8,13 @@ import '../data/models/chat_models.dart';
 import '../data/models/document_models.dart';
 import '../data/store/objectbox_service.dart';
 
-/// Bottom navigation tab: 0 = Documents, 1 = Ask AI.
-final tabProvider = StateProvider<int>((ref) => 0);
+/// Active person's space. Documents, chunks and search are scoped
+/// to this profile in the database.
+final profileProvider = StateProvider<String>((ref) => '');
+
+/// All known profile names.
+final profilesProvider =
+StateProvider<List<String>>((ref) => objectBox.profiles());
 
 /// Real imported documents, persisted in ObjectBox (Phase 3).
 /// Loads saved documents on app start; import and delete write
@@ -24,8 +31,16 @@ class DocsNotifier extends StateNotifier<List<ImportedDocument>> {
   bool addImported(ImportedDocument doc, List<List<double>> embeddings) {
     if (hasDocument(doc.name)) return false;
     objectBox.saveDocument(doc, embeddings);
-    state = [doc, ...state];
+    state = [doc.summary(), ...state];
     return true;
+  }
+
+  /// Switches the active space and reloads only that person's
+  /// documents. Chat answers also search only this profile.
+  void switchProfile(String profile) {
+    objectBox.claimLegacyDocuments(profile);
+    objectBox.currentProfile = profile;
+    state = objectBox.loadDocuments();
   }
 
   void remove(String name) {
@@ -38,36 +53,176 @@ final docsProvider =
 StateNotifierProvider<DocsNotifier, List<ImportedDocument>>(
         (ref) => DocsNotifier());
 
+/// One saved chat shown in the side history.
+class ChatSummary {
+  const ChatSummary({
+    required this.id,
+    required this.title,
+    required this.documentName,
+  });
+
+  final int id;
+  final String title;
+  final String documentName;
+}
+
 class ChatState {
-  const ChatState({required this.messages, this.busy = false});
+  const ChatState({
+    required this.messages,
+    this.busy = false,
+    this.userName = '',
+    this.chatId = 0,
+    this.title = 'New chat',
+    this.documentName,
+    this.history = const [],
+  });
+
   final List<ChatMessage> messages;
   final bool busy;
+  final String userName;
 
-  ChatState copyWith({List<ChatMessage>? messages, bool? busy}) => ChatState(
-    messages: messages ?? this.messages,
-    busy: busy ?? this.busy,
-  );
+  /// ObjectBox id of the open chat; 0 = not saved yet.
+  final int chatId;
+  final String title;
+
+  /// Document attached in this chat; answers come only from it.
+  final String? documentName;
+  final List<ChatSummary> history;
+
+  ChatState copyWith({
+    List<ChatMessage>? messages,
+    bool? busy,
+    String? userName,
+    int? chatId,
+    String? title,
+    String? documentName,
+    bool clearDocument = false,
+    List<ChatSummary>? history,
+  }) =>
+      ChatState(
+        messages: messages ?? this.messages,
+        busy: busy ?? this.busy,
+        userName: userName ?? this.userName,
+        chatId: chatId ?? this.chatId,
+        title: title ?? this.title,
+        documentName:
+        clearDocument ? null : (documentName ?? this.documentName),
+        history: history ?? this.history,
+      );
 }
 
 class ChatNotifier extends StateNotifier<ChatState> {
-  ChatNotifier()
-      : super(
-    const ChatState(
-      messages: [
-        ChatMessage(
-          role: MessageRole.ai,
-          text:
-          "Hi Hamza. I searched your local index and I'm ready. "
-              'Ask me something from your imported documents.',
-        ),
-      ],
-    ),
-  );
+  ChatNotifier() : super(const ChatState(messages: []));
 
   /// Calibrated on device: related questions scored 0.74-0.84 after
   /// keyword boost, unrelated 0.65-0.71. Below this adjusted score,
   /// Groq is not called and the guardrail reply is shown instead.
   static const _threshold = 0.70;
+
+  /// Called from the welcome screen. New user: fresh chat, empty
+  /// history. Old user: fresh chat plus previous chats in history.
+  void startForUser(String name) {
+    final history = [
+      for (final c in objectBox.loadChats())
+        ChatSummary(id: c.id, title: c.title, documentName: c.documentName),
+    ];
+    state = ChatState(
+      messages: history.isEmpty
+          ? const []
+          : [
+        ChatMessage(
+          role: MessageRole.ai,
+          text: 'Welcome back, $name. Your previous chats are in '
+              'the side history. This is a fresh chat - attach a '
+              'file to begin.',
+        ),
+      ],
+      userName: name,
+      history: history,
+    );
+  }
+
+  void newChat() {
+    state = state.copyWith(
+      messages: const [],
+      chatId: 0,
+      title: 'New chat',
+      clearDocument: true,
+    );
+  }
+
+  void openChat(int id) {
+    for (final c in objectBox.loadChats()) {
+      if (c.id != id) continue;
+      final decoded = jsonDecode(c.messagesJson) as List;
+      state = state.copyWith(
+        messages: [
+          for (final m in decoded)
+            ChatMessageJson.fromJson((m as Map).cast<String, dynamic>()),
+        ],
+        chatId: c.id,
+        title: c.title,
+        documentName: c.documentName.isEmpty ? null : c.documentName,
+        clearDocument: c.documentName.isEmpty,
+      );
+      return;
+    }
+  }
+
+  /// A file was attached and indexed in this chat.
+  void attachDocument(String name, String meta) {
+    final title = state.title == 'New chat'
+        ? '${name.replaceAll(RegExp(r'\.(pdf|md|txt)$', caseSensitive: false), '')} chat'
+        : state.title;
+    state = state.copyWith(
+      documentName: name,
+      title: title,
+      messages: [
+        ...state.messages,
+        ChatMessage(
+          role: MessageRole.ai,
+          text: 'File attached: $name ($meta). Indexing finished on '
+              'this device. Now ask me anything from this document.',
+        ),
+      ],
+    );
+    _persist();
+  }
+
+  void _persist() {
+    if (state.messages.isEmpty) return;
+    final id = objectBox.saveChat(
+      id: state.chatId,
+      title: state.title,
+      documentName: state.documentName ?? '',
+      messagesJson: jsonEncode([for (final m in state.messages) m.toJson()]),
+    );
+    final history = [
+      for (final c in objectBox.loadChats())
+        ChatSummary(id: c.id, title: c.title, documentName: c.documentName),
+    ];
+    state = state.copyWith(chatId: id, history: history);
+  }
+
+  /// Simple clean response: no [Source 1], no **, no ---, no ###,
+  /// no markdown symbols of any kind.
+  static String _cleanText(String input) {
+    var text = input
+        .replaceAll(RegExp(r'\[Source \d+\]'), '')
+        .replaceAll('**', '')
+        .replaceAll('__', '')
+        .replaceAll('`', '');
+    text = text
+        .split('\n')
+        .map((line) => line
+        .replaceAll(RegExp(r'^\s*#{1,6}\s*'), '')
+        .replaceAll(RegExp(r'^\s*[-*_]{3,}\s*$'), '')
+        .replaceAll(RegExp(r'^\s*[-*+]\s+'), '')
+        .trimRight())
+        .where((line) => line.trim().isNotEmpty)
+        .join('\n');
+    return text.replaceAll(RegExp(r'  +'), ' ').trim();
+  }
 
   void _replaceLast(ChatMessage message) {
     final list = [...state.messages];
@@ -81,6 +236,23 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<void> ask(String question) async {
     final q = question.trim();
     if (q.isEmpty || state.busy) return;
+    final documentName = state.documentName;
+    if (documentName == null) {
+      state = state.copyWith(messages: [
+        ...state.messages,
+        ChatMessage(role: MessageRole.user, text: q),
+        const ChatMessage(
+          role: MessageRole.ai,
+          text: 'Please attach a file first with the + button, then I '
+              'will answer only from that document.',
+        ),
+      ]);
+      return;
+    }
+    if (state.title == 'New chat') {
+      state = state.copyWith(
+          title: q.length > 34 ? q.substring(0, 34) : q);
+    }
 
     state = state.copyWith(
       busy: true,
@@ -92,6 +264,21 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
 
     try {
+      // Overview question ("what is in this document?"): the user
+      // first wants to know what the file contains, then asks
+      // specific questions. Use a spread sample of the whole
+      // document instead of only the closest chunks.
+      final lower = q.toLowerCase();
+      final isOverview = lower.contains('what is in') ||
+          lower.contains('whats in') ||
+          lower.contains("what's in") ||
+          lower.contains('summary') ||
+          lower.contains('summarize') ||
+          lower.contains('summarise') ||
+          lower.contains('about this document') ||
+          lower.contains('about the document') ||
+          lower.contains('contents of') ||
+          lower.contains('main topics');
       final vector = await EmbeddingService.instance.embed(q);
       // Hybrid retrieval: vector search for candidates, then a small
       // keyword boost so short questions ("which language does
@@ -101,7 +288,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
       // Wide candidate pool: short questions embed weakly, so the
       // correct chunk may rank low on pure vector score. Keyword
       // boost then promotes it. HNSW keeps this fast.
-      final candidates = objectBox.search(vector, k: 100);
+      final candidates =
+      objectBox.search(vector, k: 100, documentName: documentName);
       const stopwords = {
         'what', 'which', 'when', 'where', 'does', 'did', 'the', 'and',
         'for', 'with', 'how', 'many', 'much', 'per', 'are', 'was',
@@ -130,8 +318,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
       double adjusted(RetrievedChunk h) {
         final text = h.text.toLowerCase();
         var boost = 0.0;
+        var exactMatch = false;
         for (final w in keywords) {
           if (text.contains(w)) {
+            exactMatch = true;
             // Exact matches count fully; rare tokens with digits
             // (k2, t20) are strong signals and count triple.
             boost += RegExp(r'\d').hasMatch(w) ? 0.15 : 0.05;
@@ -145,46 +335,57 @@ class ChatNotifier extends StateNotifier<ChatState> {
         if (keywords.length > 1 && text.contains(phrase)) {
           boost += 0.10;
         }
-        return h.similarity + boost;
+        final score = h.similarity + boost;
+        // Short questions only ("CGPA?"): a chunk containing the
+        // exact word should always reach the LLM. For long
+        // questions this floor would tie many chunks at 0.72 and
+        // break ranking, so normal scoring applies there. The
+        // prompt guardrail still rejects chunks without the answer.
+        if (keywords.length <= 2 && exactMatch && score < 0.72) {
+          return 0.72;
+        }
+        return score;
       }
 
-      // True hybrid: also scan chunk text for keyword matches, so a
-      // chunk the weak short-question embedding ranked very low can
-      // still surface. Base score 0.62 + keyword boost.
+      // True hybrid: also fetch keyword-matching chunks from the
+      // database, so a chunk the weak short-question embedding
+      // ranked very low can still surface. Queried in ObjectBox so
+      // only matches enter memory, even for huge documents.
       final pool = [...candidates];
       final seen = {
         for (final c in pool) '${c.documentName}|${c.page}|${c.text}',
       };
       if (keywords.isNotEmpty) {
-        for (final doc in objectBox.loadDocuments()) {
-          for (final chunk in doc.chunks) {
-            final key = '${doc.name}|${chunk.page}|${chunk.text}';
-            if (seen.contains(key)) continue;
-            final text = chunk.text.toLowerCase();
-            final hit = keywords.any(
-                  (w) =>
-              text.contains(w) ||
-                  (synonyms[w]?.any(text.contains) ?? false),
-            );
-            if (hit) {
-              pool.add(
-                RetrievedChunk(
-                  documentName: doc.name,
-                  page: chunk.page,
-                  text: chunk.text,
-                  similarity: 0.62,
-                ),
-              );
-            }
-          }
+        final words = <String>{
+          ...keywords,
+          for (final w in keywords) ...?synonyms[w],
+        };
+        for (final chunk
+        in objectBox.keywordChunks(words, documentName: documentName)) {
+          final key = '${chunk.documentName}|${chunk.page}|${chunk.text}';
+          if (seen.add(key)) pool.add(chunk);
         }
       }
       final ranked = pool
         ..sort((a, b) => adjusted(b).compareTo(adjusted(a)));
-      final hits = ranked.take(4).toList();
+      // Auto document detection: the best-matching chunk decides
+      // which document the question is about, and every source
+      // then comes from that document only. No manual selection,
+      // no mixing across documents.
+      final bestDocument =
+      ranked.isEmpty ? null : ranked.first.documentName;
+      final hits = isOverview
+          ? objectBox.sampleChunks(documentName)
+          : ranked
+          .where((h) => h.documentName == bestDocument)
+          .take(4)
+          .toList();
       if (!mounted) return;
 
-      if (hits.isEmpty || adjusted(hits.first) < _threshold) {
+      // The chat is tied to one attached document, so even a weak
+      // match goes to the LLM and the prompt guardrail decides.
+      // Random user questions must get a chance; nothing is fixed.
+      if (hits.isEmpty) {
         _replaceLast(
           const ChatMessage(
             role: MessageRole.ai,
@@ -211,7 +412,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
       in GroqService.instance.streamAnswer(question: q, chunks: hits)) {
         answer += token;
         if (!mounted) return;
-        _replaceLast(ChatMessage(role: MessageRole.ai, text: answer));
+        _replaceLast(ChatMessage(
+          role: MessageRole.ai,
+          text: _cleanText(answer),
+        ));
       }
       if (!mounted) return;
       // Show chips only for sources the answer actually cited.
@@ -222,14 +426,21 @@ class ChatNotifier extends StateNotifier<ChatState> {
       _replaceLast(
         ChatMessage(
           role: MessageRole.ai,
+          // Simple response only: [Source 1] stays out of the text,
+          // the chip below the answer shows the source.
           text: answer.trim().isEmpty
               ? 'Not found in your documents.'
-              : answer.trim().replaceAll('**', ''),
-          sources: answer.contains('Not found in your documents')
+              : _cleanText(answer),
+          // Chips only for cited sources, and never under a
+          // not-found answer.
+          sources: answer
+              .toLowerCase()
+              .replaceAll(RegExp(r'[^a-z ]'), '')
+              .contains('not found in your documents')
               ? const []
               : [
             for (var i = 0; i < sources.length; i++)
-              if (cited.isEmpty || cited.contains(i + 1)) sources[i],
+              if (cited.contains(i + 1)) sources[i],
           ],
         ),
       );
@@ -254,7 +465,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
         ),
       );
     } finally {
-      if (mounted) state = state.copyWith(busy: false);
+      if (mounted) {
+        state = state.copyWith(busy: false);
+        _persist();
+      }
     }
   }
 

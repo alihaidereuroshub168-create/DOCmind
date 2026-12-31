@@ -64,6 +64,7 @@ class GroqService {
         'model': _model,
         'stream': true,
         'temperature': 0.2,
+        'max_tokens': 300,
         'messages': [
           {
             'role': 'system',
@@ -74,8 +75,13 @@ class GroqService {
                 'the answer, reply exactly: '
                 'Not found in your documents. '
                 'Never use outside knowledge. Keep answers short '
-                'and clear. Plain text only: no markdown, no '
-                'bold, no bullet symbols.',
+                'and clear, at most about 80 words. Plain text '
+                'only: no markdown, no bold, no bullet symbols, '
+                'no lists. Do not quote long passages. If the '
+                'question is vague or general, such as asking '
+                'what the document contains, briefly summarise '
+                'the main topics found in the sources in two or '
+                'three sentences instead of listing sections.',
           },
           {
             'role': 'user',

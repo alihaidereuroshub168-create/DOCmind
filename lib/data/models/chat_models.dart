@@ -49,3 +49,44 @@ class ChatMessage {
       );
 }
 
+/// JSON helpers so a whole chat can be saved in history and
+/// reopened exactly as it was.
+extension SourceItemJson on SourceItem {
+  Map<String, Object?> toJson() => {
+    'label': label,
+    'file': file,
+    'page': page,
+    'chunk': chunk,
+    'score': score,
+    'text': text,
+  };
+
+  static SourceItem fromJson(Map<String, dynamic> json) => SourceItem(
+    label: json['label'] as String? ?? '',
+    file: json['file'] as String? ?? '',
+    page: json['page'] as String? ?? '',
+    chunk: json['chunk'] as String? ?? '',
+    score: json['score'] as String? ?? '',
+    text: json['text'] as String? ?? '',
+  );
+}
+
+extension ChatMessageJson on ChatMessage {
+  Map<String, Object?> toJson() => {
+    'role': role.name,
+    'text': text,
+    'sources': [for (final s in sources) s.toJson()],
+  };
+
+  static ChatMessage fromJson(Map<String, dynamic> json) => ChatMessage(
+    role: MessageRole.values.firstWhere(
+          (r) => r.name == json['role'],
+      orElse: () => MessageRole.ai,
+    ),
+    text: json['text'] as String? ?? '',
+    sources: [
+      for (final s in (json['sources'] as List? ?? const []))
+        SourceItemJson.fromJson((s as Map).cast<String, dynamic>()),
+    ],
+  );
+}

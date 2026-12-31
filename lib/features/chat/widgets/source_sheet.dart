@@ -3,175 +3,151 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/chat_models.dart';
 
-/// Gold citation chip shown under an AI answer.
-class CitationChip extends StatelessWidget {
-  const CitationChip({super.key, required this.source, this.index = 0});
-
-  final SourceItem source;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 380 + index * 130),
-      curve: Curves.easeOutBack,
-      builder: (context, value, child) => Transform.scale(
-        scale: 0.6 + 0.4 * value,
-        child: Opacity(opacity: value.clamp(0, 1), child: child),
-      ),
-      child: Material(
-        color: AppColors.goldTint,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () => showSourceSheet(context, source),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFECD28F)),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.menu_book_outlined,
-                  size: 14,
-                  color: AppColors.goldDark,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  source.label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.goldDark,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// Bottom sheet showing the exact chunk a citation came from.
 void showSourceSheet(BuildContext context, SourceItem source) {
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD8CBA9),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              source.label,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Exact chunk retrieved from the local vector index.',
-              style: TextStyle(fontSize: 13, color: AppColors.muted),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _MetaPill(source.file),
-                _MetaPill(source.page),
-                _MetaPill(source.chunk),
-                _MetaPill(source.score),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFDFBF4),
-                borderRadius: BorderRadius.circular(14),
-                border: const Border(
-                  left: BorderSide(color: AppColors.gold, width: 4),
-                ),
-              ),
-              child: Text(
-                source.text,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.6,
-                  color: AppColors.ink,
-                ),
-              ),
-            ),
-            const SizedBox(height: 17),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.deepForest,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
+    backgroundColor: AppColors.sheetBg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (context) {
+      final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBorder,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'Close source',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                source.label,
+                style: const TextStyle(
+                  color: AppColors.heading,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              const Text(
+                'Exact chunk retrieved from the local vector index.',
+                style: TextStyle(color: AppColors.muted, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _MetaChip(source.file),
+                  _MetaChip(source.page),
+                  _MetaChip(source.chunk),
+                  _MetaChip('Score ${source.score}'),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.bg,
+                  border: Border.all(color: AppColors.cardBorder),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  _cleanChunk(source.text),
+                  style: const TextStyle(
+                    color: AppColors.text,
+                    fontSize: 14.5,
+                    height: 1.55,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: AppColors.buttonGradient,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => Navigator.of(context).pop(),
+                    child: const SizedBox(
+                      width: double.infinity,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          'Close source',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
-class _MetaPill extends StatelessWidget {
-  const _MetaPill(this.text);
-  final String text;
+class _MetaChip extends StatelessWidget {
+  const _MetaChip(this.label);
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3EDDC),
+        color: AppColors.chipBg,
+        border: Border.all(color: AppColors.chipBorder),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        text,
+        label,
         style: const TextStyle(
+          color: AppColors.goldLight,
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF5C5140),
         ),
       ),
     );
   }
+}
+
+
+/// Source detail must also be clean: no **, ---, ### or markdown.
+String _cleanChunk(String input) {
+  var text = input.replaceAll('**', '').replaceAll('__', '').replaceAll('`', '');
+  text = text
+      .split('\n')
+      .map((line) => line
+      .replaceAll(RegExp(r'^\s*#{1,6}\s*'), '')
+      .replaceAll(RegExp(r'^\s*[-*_]{3,}\s*$'), '')
+      .trimRight())
+      .where((line) => line.trim().isNotEmpty)
+      .join('\n');
+  return text.trim();
 }

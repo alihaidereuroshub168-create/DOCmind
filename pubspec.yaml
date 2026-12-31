@@ -14,10 +14,10 @@ dependencies:
   file_picker: any
   read_pdf_text: any
   path_provider: any
-  mediapipe_text: any
+  flutter_onnxruntime: any
   objectbox: any
   objectbox_flutter_libs: any
-  http: ^1.7.0
+  http: any
 
 dev_dependencies:
   flutter_test:
@@ -25,13 +25,18 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   build_runner: any
   objectbox_generator: any
+  flutter_launcher_icons: any
 
 flutter:
   uses-material-design: true
   assets:
-    - assets/mediapipe/
+    - assets/models/
+    - assets/icon.png
 
-hooks:
-  user_defines:
-    mediapipe_text:
-      models: [universal_sentence_encoder]
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#08231B"
+  adaptive_icon_foreground: "assets/icon.png"

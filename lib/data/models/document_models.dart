@@ -26,6 +26,7 @@ class ImportedDocument {
     required this.pageCount,
     required this.chunks,
     required this.importedAt,
+    this.storedChunkCount,
   });
 
   final String name;
@@ -35,7 +36,23 @@ class ImportedDocument {
   final List<DocChunk> chunks;
   final DateTime importedAt;
 
-  int get chunkCount => chunks.length;
+  /// Chunk count when [chunks] is not loaded into memory (document
+  /// list summaries). Keeping every chunk text of a large document
+  /// in RAM wastes memory; the database holds them instead.
+  final int? storedChunkCount;
+
+  int get chunkCount => storedChunkCount ?? chunks.length;
+
+  /// Same document without chunk texts, for keeping in UI state.
+  ImportedDocument summary() => ImportedDocument(
+    name: name,
+    extension: extension,
+    sizeBytes: sizeBytes,
+    pageCount: pageCount,
+    chunks: const [],
+    importedAt: importedAt,
+    storedChunkCount: chunkCount,
+  );
 
   String get sizeLabel {
     if (sizeBytes < 1024) return '$sizeBytes B';

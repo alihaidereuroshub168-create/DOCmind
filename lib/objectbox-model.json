@@ -5,7 +5,7 @@
   "entities": [
     {
       "id": "1:4290955339711621017",
-      "lastPropertyId": "6:536144264199052865",
+      "lastPropertyId": "7:7680048957334884439",
       "name": "ChunkEntity",
       "properties": [
         {
@@ -40,13 +40,18 @@
           "indexId": "1:6202091268390624353",
           "type": 28,
           "flags": 8
+        },
+        {
+          "id": "7:7680048957334884439",
+          "name": "profile",
+          "type": 9
         }
       ],
       "relations": []
     },
     {
       "id": "2:2329879505928483464",
-      "lastPropertyId": "7:7711958198969803203",
+      "lastPropertyId": "8:4652394636042501806",
       "name": "DocumentEntity",
       "properties": [
         {
@@ -58,9 +63,7 @@
         {
           "id": "2:516311454013389501",
           "name": "name",
-          "indexId": "2:1476804251886256155",
-          "type": 9,
-          "flags": 2080
+          "type": 9
         },
         {
           "id": "3:8641049173128988366",
@@ -86,19 +89,65 @@
           "id": "7:7711958198969803203",
           "name": "importedAtMillis",
           "type": 6
+        },
+        {
+          "id": "8:4652394636042501806",
+          "name": "profile",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "3:7843672130438151940",
+      "lastPropertyId": "6:1752845892953121065",
+      "name": "ChatEntity",
+      "properties": [
+        {
+          "id": "1:2781872737985358937",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:8747890408597365196",
+          "name": "profile",
+          "type": 9
+        },
+        {
+          "id": "3:8303871934586774682",
+          "name": "title",
+          "type": 9
+        },
+        {
+          "id": "4:4293186921357739173",
+          "name": "documentName",
+          "type": 9
+        },
+        {
+          "id": "5:5653089032983340607",
+          "name": "messagesJson",
+          "type": 9
+        },
+        {
+          "id": "6:1752845892953121065",
+          "name": "updatedAtMillis",
+          "type": 6
         }
       ],
       "relations": []
     }
   ],
-  "lastEntityId": "2:2329879505928483464",
+  "lastEntityId": "3:7843672130438151940",
   "lastIndexId": "2:1476804251886256155",
   "lastRelationId": "0:0",
   "lastSequenceId": "0:0",
   "modelVersion": 5,
   "modelVersionParserMinimum": 5,
   "retiredEntityUids": [],
-  "retiredIndexUids": [],
+  "retiredIndexUids": [
+    1476804251886256155
+  ],
   "retiredPropertyUids": [],
   "retiredRelationUids": [],
   "version": 1

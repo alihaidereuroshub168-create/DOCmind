@@ -22,7 +22,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(1, 4290955339711621017),
     name: 'ChunkEntity',
-    lastPropertyId: const obx_int.IdUid(6, 536144264199052865),
+    lastPropertyId: const obx_int.IdUid(7, 7680048957334884439),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -61,7 +61,13 @@ final _entities = <obx_int.ModelEntity>[
         type: 28,
         flags: 8,
         indexId: const obx_int.IdUid(1, 6202091268390624353),
-        hnswParams: obx_int.ModelHnswParams(dimensions: 100, distanceType: 2),
+        hnswParams: obx_int.ModelHnswParams(dimensions: 384, distanceType: 2),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 7680048957334884439),
+        name: 'profile',
+        type: 9,
+        flags: 0,
       ),
     ],
     relations: <obx_int.ModelRelation>[],
@@ -70,7 +76,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(2, 2329879505928483464),
     name: 'DocumentEntity',
-    lastPropertyId: const obx_int.IdUid(7, 7711958198969803203),
+    lastPropertyId: const obx_int.IdUid(8, 4652394636042501806),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -83,8 +89,7 @@ final _entities = <obx_int.ModelEntity>[
         id: const obx_int.IdUid(2, 516311454013389501),
         name: 'name',
         type: 9,
-        flags: 2080,
-        indexId: const obx_int.IdUid(2, 1476804251886256155),
+        flags: 0,
       ),
       obx_int.ModelProperty(
         id: const obx_int.IdUid(3, 8641049173128988366),
@@ -113,6 +118,58 @@ final _entities = <obx_int.ModelEntity>[
       obx_int.ModelProperty(
         id: const obx_int.IdUid(7, 7711958198969803203),
         name: 'importedAtMillis',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 4652394636042501806),
+        name: 'profile',
+        type: 9,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(3, 7843672130438151940),
+    name: 'ChatEntity',
+    lastPropertyId: const obx_int.IdUid(6, 1752845892953121065),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 2781872737985358937),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 8747890408597365196),
+        name: 'profile',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 8303871934586774682),
+        name: 'title',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 4293186921357739173),
+        name: 'documentName',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 5653089032983340607),
+        name: 'messagesJson',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 1752845892953121065),
+        name: 'updatedAtMillis',
         type: 6,
         flags: 0,
       ),
@@ -165,12 +222,12 @@ obx_int.ModelDefinition getObjectBoxModel() {
     // Typically, this is done with `dart run build_runner build`.
     generatorVersion: obx_int.GeneratorVersion.v2025_12_16,
     entities: _entities,
-    lastEntityId: const obx_int.IdUid(2, 2329879505928483464),
+    lastEntityId: const obx_int.IdUid(3, 7843672130438151940),
     lastIndexId: const obx_int.IdUid(2, 1476804251886256155),
     lastRelationId: const obx_int.IdUid(0, 0),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [],
-    retiredIndexUids: const [],
+    retiredIndexUids: const [1476804251886256155],
     retiredPropertyUids: const [],
     retiredRelationUids: const [],
     modelVersion: 5,
@@ -193,13 +250,15 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final embeddingOffset = object.embedding == null
             ? null
             : fbb.writeListFloat32(object.embedding!);
-        fbb.startTable(7);
+        final profileOffset = fbb.writeString(object.profile);
+        fbb.startTable(8);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, documentNameOffset);
         fbb.addInt64(2, object.chunkIndex);
         fbb.addInt64(3, object.page);
         fbb.addOffset(4, textOffset);
         fbb.addOffset(5, embeddingOffset);
+        fbb.addOffset(6, profileOffset);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -215,6 +274,9 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final documentNameParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGet(buffer, rootOffset, 6, '');
+        final profileParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 16, '');
         final chunkIndexParam = const fb.Int64Reader().vTableGet(
           buffer,
           rootOffset,
@@ -237,6 +299,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final object = ChunkEntity(
           id: idParam,
           documentName: documentNameParam,
+          profile: profileParam,
           chunkIndex: chunkIndexParam,
           page: pageParam,
           text: textParam,
@@ -257,7 +320,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
       objectToFB: (DocumentEntity object, fb.Builder fbb) {
         final nameOffset = fbb.writeString(object.name);
         final extensionOffset = fbb.writeString(object.extension);
-        fbb.startTable(8);
+        final profileOffset = fbb.writeString(object.profile);
+        fbb.startTable(9);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, nameOffset);
         fbb.addOffset(2, extensionOffset);
@@ -265,6 +329,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addInt64(4, object.pageCount);
         fbb.addInt64(5, object.chunkCount);
         fbb.addInt64(6, object.importedAtMillis);
+        fbb.addOffset(7, profileOffset);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -280,6 +345,9 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final nameParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGet(buffer, rootOffset, 6, '');
+        final profileParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 18, '');
         final extensionParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGet(buffer, rootOffset, 8, '');
@@ -310,11 +378,74 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final object = DocumentEntity(
           id: idParam,
           name: nameParam,
+          profile: profileParam,
           extension: extensionParam,
           sizeBytes: sizeBytesParam,
           pageCount: pageCountParam,
           chunkCount: chunkCountParam,
           importedAtMillis: importedAtMillisParam,
+        );
+
+        return object;
+      },
+    ),
+    ChatEntity: obx_int.EntityDefinition<ChatEntity>(
+      model: _entities[2],
+      toOneRelations: (ChatEntity object) => [],
+      toManyRelations: (ChatEntity object) => {},
+      getId: (ChatEntity object) => object.id,
+      setId: (ChatEntity object, int id) {
+        object.id = id;
+      },
+      objectToFB: (ChatEntity object, fb.Builder fbb) {
+        final profileOffset = fbb.writeString(object.profile);
+        final titleOffset = fbb.writeString(object.title);
+        final documentNameOffset = fbb.writeString(object.documentName);
+        final messagesJsonOffset = fbb.writeString(object.messagesJson);
+        fbb.startTable(7);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, profileOffset);
+        fbb.addOffset(2, titleOffset);
+        fbb.addOffset(3, documentNameOffset);
+        fbb.addOffset(4, messagesJsonOffset);
+        fbb.addInt64(5, object.updatedAtMillis);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final profileParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final titleParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 8, '');
+        final documentNameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 10, '');
+        final messagesJsonParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 12, '');
+        final updatedAtMillisParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          14,
+          0,
+        );
+        final object = ChatEntity(
+          id: idParam,
+          profile: profileParam,
+          title: titleParam,
+          documentName: documentNameParam,
+          messagesJson: messagesJsonParam,
+          updatedAtMillis: updatedAtMillisParam,
         );
 
         return object;
@@ -356,6 +487,11 @@ class ChunkEntity_ {
   static final embedding = obx.QueryHnswProperty<ChunkEntity>(
     _entities[0].properties[5],
   );
+
+  /// See [ChunkEntity.profile].
+  static final profile = obx.QueryStringProperty<ChunkEntity>(
+    _entities[0].properties[6],
+  );
 }
 
 /// [DocumentEntity] entity fields to define ObjectBox queries.
@@ -393,5 +529,43 @@ class DocumentEntity_ {
   /// See [DocumentEntity.importedAtMillis].
   static final importedAtMillis = obx.QueryIntegerProperty<DocumentEntity>(
     _entities[1].properties[6],
+  );
+
+  /// See [DocumentEntity.profile].
+  static final profile = obx.QueryStringProperty<DocumentEntity>(
+    _entities[1].properties[7],
+  );
+}
+
+/// [ChatEntity] entity fields to define ObjectBox queries.
+class ChatEntity_ {
+  /// See [ChatEntity.id].
+  static final id = obx.QueryIntegerProperty<ChatEntity>(
+    _entities[2].properties[0],
+  );
+
+  /// See [ChatEntity.profile].
+  static final profile = obx.QueryStringProperty<ChatEntity>(
+    _entities[2].properties[1],
+  );
+
+  /// See [ChatEntity.title].
+  static final title = obx.QueryStringProperty<ChatEntity>(
+    _entities[2].properties[2],
+  );
+
+  /// See [ChatEntity.documentName].
+  static final documentName = obx.QueryStringProperty<ChatEntity>(
+    _entities[2].properties[3],
+  );
+
+  /// See [ChatEntity.messagesJson].
+  static final messagesJson = obx.QueryStringProperty<ChatEntity>(
+    _entities[2].properties[4],
+  );
+
+  /// See [ChatEntity.updatedAtMillis].
+  static final updatedAtMillis = obx.QueryIntegerProperty<ChatEntity>(
+    _entities[2].properties[5],
   );
 }

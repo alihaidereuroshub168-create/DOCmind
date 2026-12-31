@@ -1,12 +1,12 @@
 import 'package:objectbox/objectbox.dart';
 
-/// One imported document, stored in ObjectBox so it survives app
-/// restarts.
+/// One imported document, owned by one profile.
 @Entity()
 class DocumentEntity {
   DocumentEntity({
     this.id = 0,
     required this.name,
+    this.profile = 'Personal',
     required this.extension,
     required this.sizeBytes,
     required this.pageCount,
@@ -17,27 +17,24 @@ class DocumentEntity {
   @Id()
   int id;
 
-  /// Unique file name; importing the same name again is rejected.
-  @Unique()
   String name;
-
+  String profile;
   String extension;
   int sizeBytes;
   int pageCount;
   int chunkCount;
-
-  /// Milliseconds since epoch.
   int importedAtMillis;
 }
 
-/// One text chunk plus its on-device embedding vector.
-/// Vector size 100 was verified on device with the Universal
-/// Sentence Encoder model (EMBED_TEST dimension=100).
+/// One text chunk with its on-device embedding vector.
+/// Dimension 100 = MediaPipe Universal Sentence Encoder.
+/// (Will become 384 when MiniLM ONNX is implemented.)
 @Entity()
 class ChunkEntity {
   ChunkEntity({
     this.id = 0,
     required this.documentName,
+    this.profile = 'Personal',
     required this.chunkIndex,
     required this.page,
     required this.text,
@@ -48,15 +45,39 @@ class ChunkEntity {
   int id;
 
   String documentName;
+  String profile;
   int chunkIndex;
 
-  /// 1-based page number (1 for TXT/MD).
+  /// 1-based PDF page; 1 for TXT/MD.
   int page;
-
   String text;
 
   @Property(type: PropertyType.floatVector)
-  @HnswIndex(dimensions: 100, distanceType: VectorDistanceType.cosine)
+  @HnswIndex(dimensions: 384, distanceType: VectorDistanceType.cosine)
   List<double>? embedding;
 }
 
+/// One saved chat in the side history, owned by one profile.
+/// Messages are stored as JSON so the whole chat reopens as it was.
+@Entity()
+class ChatEntity {
+  ChatEntity({
+    this.id = 0,
+    required this.profile,
+    required this.title,
+    this.documentName = '',
+    required this.messagesJson,
+    required this.updatedAtMillis,
+  });
+
+  @Id()
+  int id;
+
+  String profile;
+  String title;
+
+  /// The document attached in this chat ('' = none yet).
+  String documentName;
+  String messagesJson;
+  int updatedAtMillis;
+}

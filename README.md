@@ -1,108 +1,80 @@
 # DocMind Local
 
-**Local-First AI Document Assistant** — a Flutter app that lets you import
-PDF, TXT and MD documents and ask questions about them. Indexing and search
-run entirely on the device; only the most relevant chunks are sent to a
-free-tier LLM to generate a cited, streamed answer.
+DocMind Local is a Flutter document assistant. Import a PDF, TXT, or Markdown file, attach it to a chat, and ask questions grounded in that file. Document indexing and retrieval run on the device; the question and retrieved source excerpts are sent to Groq to generate the answer.
 
-## How it works
+## Features
 
-```
-Import ──► Extract text ──► Chunk (560 chars, 80 overlap, background isolate)
-       ──► Embed on-device (MediaPipe Universal Sentence Encoder, 100-dim)
-       ──► Store in ObjectBox with an HNSW vector index
+- On-device text embeddings using the bundled quantized all-MiniLM-L6-v2 ONNX model (384 dimensions).
+- Local ObjectBox storage for document chunks, embeddings, profile spaces, and chat history.
+- A chat is attached to one document, keeping retrieval and citations within that document.
+- Groq streaming answers with inline source citations, a not-found guardrail, and retry on network errors.
+- PDF, TXT, and Markdown import.
 
-Ask ──► Embed question on-device ──► Hybrid search (HNSW + keyword boost)
-    ──► Top 4 chunks ──► Groq LLM (SSE streaming) ──► Cited answer
-    ──► Tap a citation chip to see the exact source chunk
-```
+Profiles are local names used to select separate data spaces on this device. They are not authenticated accounts and do not sync between devices.
 
-- **Local-first:** documents never leave the phone. Only the top 4 retrieved
-  chunks plus your question are sent for answer generation.
-- **Guardrail:** if the best chunk scores below the calibrated threshold
-  (0.70), the LLM is not called and the app replies
-  *"Not found in your documents."* The system prompt also restricts the
-  model to the provided sources, so it cannot hallucinate outside knowledge.
-- **Hybrid retrieval:** pure vector search is weak for very short questions,
-  so keyword matches (exact words, digit tokens like `k2`, and exact phrases)
-  boost chunk ranking.
-- **Cost:** $0. Embeddings and vector search are on-device; the LLM runs on
-  Groq's free tier.
+## Requirements
 
-## Tech stack
-
-| Layer | Choice |
-|---|---|
-| UI / state | Flutter + Riverpod |
-| File picking | `file_picker` |
-| PDF text | `read_pdf_text` (page-wise, for real page citations) |
-| Chunking | Custom, in a background isolate via `compute()` |
-| Embeddings | `mediapipe_text` — Universal Sentence Encoder (100-dim, 5.8 MB bundled model) |
-| Vector store | ObjectBox with `@HnswIndex` (cosine distance) |
-| LLM | Groq `openai/gpt-oss-20b`, OpenAI-compatible API, SSE streaming |
+- Flutter SDK with Dart 3.3 or later.
+- Android Studio and Android SDK for Android builds.
+- Android API 28 or later for the Android app.
+- A Groq API key for AI answers. Document import and local indexing do not require the key.
 
 ## Setup
 
-Requirements: Flutter SDK, Android device/emulator with **API 28+**
-(MediaPipe requirement), and a free Groq API key from
-[console.groq.com](https://console.groq.com) (no credit card needed).
+Clone the repository and fetch Flutter packages:
 
 ```bash
-# 1. Install dependencies
+git clone https://github.com/alihaidereuroshub168-create/DOCmind.git
+cd DOCmind
 flutter pub get
-
-# 2. Download and bundle the on-device embedding model (one time)
-dart run mediapipe_core:bundle_models
-
-# 3. Generate ObjectBox code (only needed if entities change;
-#    generated files are committed)
-dart run build_runner build
-
-# 4. Run with your Groq key (never hardcode it)
-flutter run --dart-define=GROQ_API_KEY=gsk_your_key_here
 ```
 
-In Android Studio you can instead put
-`--dart-define=GROQ_API_KEY=gsk_your_key_here` in
-**Run → Edit Configurations → Additional run args**, then use the Run button.
+The ONNX model and its vocabulary are included under `assets/models/`; there is no separate model download step.
 
-## Project structure
+Run the app with your own Groq key:
 
+```bash
+flutter run --dart-define=GROQ_API_KEY=YOUR_GROQ_API_KEY
 ```
+
+In Android Studio, put the same `--dart-define=GROQ_API_KEY=YOUR_GROQ_API_KEY` argument in **Run → Edit Configurations → Additional run args**. Keep the real key only in your local run configuration. Do not put it in Dart code, README files, screenshots, issue reports, or Git commits. A key embedded in a distributed APK can be extracted, so production deployments should call Groq through a protected backend.
+
+## Project layout
+
+```text
 lib/
-  main.dart                     App entry, splash, navigation
-  core/theme/                   Emerald + Gold theme
-  data/
-    models/                     Document and chat models
-    ingestion/                  File picker, text extraction, chunker
-    embedding/                  MediaPipe embedding service
-    store/                      ObjectBox entities and service
-    llm/                        Groq streaming service
-  providers/                    Riverpod state and the RAG flow
-  features/
-    documents/                  Import and document library UI
-    chat/                       Ask AI UI and citation source sheet
-    shared/                     Common header
-assets/mediapipe/               Bundled embedding model
+  core/theme/                 App colors and theme
+  data/embedding/             ONNX tokenizer and embedding inference
+  data/ingestion/             File extraction and chunking
+  data/llm/                   Groq streaming client
+  data/models/                Document and chat models
+  data/store/                 ObjectBox entities and persistence
+  features/chat/              Chat, attachment flow, and source sheet
+  providers/                  Profile, document, and chat state
+assets/
+  icon.png                    App logo
+  models/                     ONNX model and WordPiece vocabulary
 ```
 
-## Edge cases handled
+ObjectBox generated files are committed so normal setup does not require code generation.
 
-- **Empty / scanned documents:** if no readable text is found, a clear
-  error sheet is shown (OCR is out of scope).
-- **Duplicate import:** importing the same file twice is detected.
-- **Network failure while streaming:** error bubble with a Retry button;
-  the local index stays safe.
-- **Out-of-context questions:** answered with
-  *"Not found in your documents."* instead of a hallucinated reply.
-- **Large files:** chunking runs in a background isolate and embeddings on
-  the model's own isolate, so the UI stays smooth. Tested with a 10 MB
-  markdown file (~18,000 chunks).
+## Check the Flutter code
 
-## Notes
+```bash
+flutter analyze
+```
 
-- The API key is passed with `--dart-define`, so it never enters the repo.
-  For a production app the key should live behind a backend proxy, since
-  any key inside an APK can be extracted.
-- `lib/objectbox.g.dart` and `lib/objectbox-model.json` are generated but
-  committed, as ObjectBox requires.
+## Commit and push updates
+
+This checkout uses the `master` branch and the `origin` remote. After reviewing the changes:
+
+```bash
+git status --short
+git diff --check
+git add -A
+git status --short
+git commit -m "Update DocMind app"
+git push origin master
+```
+
+Before committing, check that no secret values or `.idea/` files appear in the staged list. The repository ignores `.idea/`; do not force-add it. GitHub may ask you to authenticate through your configured Git credential manager.
